@@ -29,7 +29,20 @@ export interface Overview {
   sprints: { sprint: string; counts: Partial<Record<ModuleKey, number>> }[];
 }
 
-/** Workstream data lives on the server (seeded from backend/mock-data/*.xlsx). */
+/** State of the backend/excel folder sync for one workstream. */
+export interface ExcelSyncStatus {
+  folder: string;
+  file: string | null;
+  syncedAt: string | null;
+  error: string | null;
+}
+
+export interface SyncStatus {
+  version: number;
+  excel: Partial<Record<ModuleKey, ExcelSyncStatus>>;
+}
+
+/** Workstream data lives on the server (kept in step with the Excel files in backend/excel). */
 export const dataApi = {
   overview: () => apiRequest<Overview>('/data/overview'),
   load: () => apiRequest<{ modules: Record<ModuleKey, ModulePayload> }>('/data').then((r) => r.modules),
@@ -38,4 +51,6 @@ export const dataApi = {
   import: (module: ModuleKey, rows: Row[], mode: ImportMode) =>
     apiRequest<{ added: number; updated: number; rows: Row[] }>(`/data/${module}/import`, { method: 'POST', body: JSON.stringify({ rows, mode }) }),
   reset: () => apiRequest<void>('/data/reset', { method: 'POST' }),
+  /** Cheap check polled by the app; `version` changes whenever data is saved on the server (including Excel syncs). */
+  syncStatus: () => apiRequest<SyncStatus>('/data/sync'),
 };

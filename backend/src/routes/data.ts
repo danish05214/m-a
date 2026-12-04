@@ -4,7 +4,8 @@ import { requireAdmin, requireAuth } from '../middleware/requireAuth.js';
 import { toProfile } from '../services/userStore.js';
 import type { ModuleKey, UserRecord } from '../types.js';
 import { overview } from '../workstreams/overview.js';
-import { DataError, getRows, importRows, resetFromSpreadsheets, sourceOf, summary, updateRows, type ImportMode } from '../workstreams/store.js';
+import { excelSyncStatus, syncExcelFolders } from '../workstreams/excelSync.js';
+import { dataVersion, DataError, getRows, importRows, resetFromSpreadsheets, sourceOf, summary, updateRows, type ImportMode } from '../workstreams/store.js';
 
 /**
  * Workstream data API.
@@ -43,6 +44,11 @@ dataRouter.get('/', (req, res) => {
     ALL_MODULES.map((k) => [k, { rows: canOpen(req.user!, k) ? getRows(k) : null, summary: summary(k), ...sourceOf(k) }]),
   );
   res.json({ modules });
+});
+
+/** Lightweight check the app polls: `version` changes whenever data is saved (including an Excel sync). */
+dataRouter.get('/sync', (_req, res) => {
+  res.json({ version: dataVersion(), excel: excelSyncStatus() });
 });
 
 /** Integration-wide counts for the Overall Completeness dashboard (no records), for every signed-in user. */
@@ -87,7 +93,8 @@ dataRouter.post('/:module/import', async (req, res, next) => {
 dataRouter.post('/reset', requireAdmin, async (req, res, next) => {
   try {
     await resetFromSpreadsheets();
-    console.log(`[data] ${req.user!.username} reset all workstream data from mock-data`);
+    await syncExcelFolders({ immediate: true, force: true }); // files in backend/excel win over the mock-data seed
+    console.log(`[data] ${req.user!.username} reset all workstream data from the spreadsheets`);
     res.status(204).end();
   } catch (err) {
     next(err);

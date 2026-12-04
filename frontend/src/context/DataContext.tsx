@@ -5,7 +5,7 @@ import type { AuditAction, AuditLog, ImportMode, ModuleKey, Row } from '../types
 import { useAuth } from './AuthContext';
 
 /*
- * Workstream records are loaded from and saved to the server (seeded from backend/mock-data/*.xlsx).
+ * Workstream records are loaded from and saved to the server (kept in step with the Excel files in backend/excel).
  * The audit log is still kept in this browser until it moves to the server.
  */
 const LOGS_KEY = 'sot-align-logs-v1';
@@ -116,6 +116,36 @@ export function DataProvider({ children }: { children: ReactNode }) {
     void reload();
   }, [user?.username, reload]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Pick up changes saved on the server by others or by the Excel folder sync (backend/excel/*).
+  const versionRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!user) {
+      versionRef.current = null;
+      return;
+    }
+    let stopped = false;
+    const check = async () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const { version } = await dataApi.syncStatus();
+        if (stopped) return;
+        if (versionRef.current !== null && versionRef.current !== version) await reload();
+        versionRef.current = version;
+      } catch {
+        /* offline or signed out — try again next time */
+      }
+    };
+    void check();
+    const timer = window.setInterval(() => void check(), 10_000);
+    const onVisible = () => void check();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [user?.username, reload]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const updateRows = useCallback(
     async (module: ModuleKey, updated: Row[], bulk = false) => {
       const cfg = MODULES[module];
@@ -162,7 +192,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const resetData = useCallback(async () => {
     await dataApi.reset();
     await reload();
-    addLogs([newLog(actorRef.current, 'All', 'Reset', '—', 'All workstream data reloaded from the mock-data spreadsheets')]);
+    addLogs([newLog(actorRef.current, 'All', 'Reset', '—', 'All workstream data reloaded from the Excel files')]);
   }, [reload, addLogs]);
 
   const logEvent = useCallback(

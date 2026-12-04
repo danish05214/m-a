@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -5,12 +6,13 @@ import { config } from '../config.js';
 import { ALL_MODULES } from '../data/demoUsers.js';
 import type { ModuleKey } from '../types.js';
 import { WORKSTREAMS } from './config.js';
-import { readSheet, type Row, type Sheet } from './excel.js';
+import { newestWorkbook, readSheet, readSheetBuffer, type Row, type Sheet } from './excel.js';
 import { fpaSample } from './fpaSample.js';
 
 /**
  * Workstream data, saved on the server in data/workstreams.json.
- * Seeded once from the spreadsheets in backend/mock-data (never written to).
+ * Seeded from the spreadsheets in backend/excel/<folder> (or backend/mock-data), then kept in step
+ * with backend/excel by excelSync.ts. The spreadsheets are never written to.
  */
 
 export type ImportMode = 'upsert' | 'replace';
@@ -31,14 +33,27 @@ export interface Change {
   by: string;
 }
 
-type Store = Record<ModuleKey, Sheet & { source: string; loadedAt: string; changes?: Record<string, Change> }>;
+/** The last version of the workstream's Excel file that was synced (used to see what changed in Excel next time). */
+interface ExcelBaseline {
+  file: string;
+  hash: string;
+  syncedAt: string;
+  rows: Row[];
+}
+
+type Store = Record<ModuleKey, Sheet & { source: string; loadedAt: string; changes?: Record<string, Change>; excel?: ExcelBaseline }>;
 
 let store: Store | null = null;
 const storeFile = () => path.resolve(config.dataDir, 'workstreams.json');
 const mockDir = () => path.resolve(config.mockDataDir);
 
+/** Goes up on every saved change, so the app can tell when to reload. */
+let version = Date.now();
+export const dataVersion = () => version;
+
 let writeChain: Promise<void> = Promise.resolve();
 function persist(): Promise<void> {
+  version++;
   const snapshot = JSON.stringify({ version: 1, modules: store }, null, 1);
   writeChain = writeChain.then(async () => {
     await mkdir(path.dirname(storeFile()), { recursive: true });
@@ -49,28 +64,33 @@ function persist(): Promise<void> {
   return writeChain;
 }
 
-/** Reads every spreadsheet in mock-data (FP&A falls back to generated data). */
+/** Reads each workstream's spreadsheet: backend/excel/<folder> first, then mock-data (FP&A falls back to generated data). */
 async function loadFromSpreadsheets(): Promise<Store> {
   const out = {} as Store;
   const now = new Date().toISOString();
   for (const key of ALL_MODULES) {
     const src = WORKSTREAMS[key];
-    const file = path.join(mockDir(), src.file);
+    const live = src.excelFolder ? await newestWorkbook(path.resolve(config.excelDir, src.excelFolder)) : null;
+    const file = live?.full ?? path.join(mockDir(), src.file);
     if (existsSync(file)) {
-      const sheet = await readSheet(file);
+      const data = await readFile(file);
+      const sheet = live ? await readSheetBuffer(data, live.name, src.headerKeys) : await readSheet(file, src.headerKeys);
+      const label = live ? `excel/${src.excelFolder}/${live.name}` : `mock-data/${src.file}`;
       const ids = sheet.rows.map((r) => r[src.idKey]);
-      if (!sheet.columns.some((c) => c.key === src.idKey)) throw new Error(`${src.file}: no "${src.idKey}" column (record ID).`);
+      if (!sheet.columns.some((c) => c.key === src.idKey)) throw new Error(`${label}: no "${src.idKey}" column (record ID).`);
       const dupes = ids.filter((id, i) => !id || ids.indexOf(id) !== i);
-      if (dupes.length) throw new Error(`${src.file}: record IDs must be unique and not blank (problem rows: ${dupes.slice(0, 5).join(', ') || 'blank'}).`);
-      out[key] = { ...sheet, source: src.file, loadedAt: now };
-      console.log(`[data] ${key}: ${sheet.rows.length} records, ${sheet.columns.length} columns from mock-data/${src.file}`);
+      if (dupes.length) throw new Error(`${label}: record IDs must be unique and not blank (problem rows: ${dupes.slice(0, 5).join(', ') || 'blank'}).`);
+      out[key] = { ...sheet, source: live?.name ?? src.file, loadedAt: now };
+      // Remember the live file as already synced, so the folder check doesn't apply it a second time.
+      if (live) out[key].excel = { file: live.name, hash: createHash('sha256').update(data).digest('hex'), syncedAt: now, rows: sheet.rows };
+      console.log(`[data] ${key}: ${sheet.rows.length} records, ${sheet.columns.length} columns from ${label}`);
     } else if (key === 'fpa') {
       const vendorIds = (out.vendor?.rows ?? []).map((r) => r.acquiredCompanyVendorID ?? '').filter(Boolean);
       out[key] = { ...fpaSample(vendorIds), source: 'generated sample', loadedAt: now };
-      console.log('[data] fpa: no FPA.xlsx in mock-data, using generated sample data');
+      console.log('[data] fpa: no FPA.xlsx in excel/FPA or mock-data, using generated sample data');
     } else {
       out[key] = { columns: [], rows: [], source: 'missing', loadedAt: now };
-      console.warn(`[data] ${key}: mock-data/${src.file} not found — workstream is empty`);
+      console.warn(`[data] ${key}: ${src.file} not found in excel/${src.excelFolder ?? ''} or mock-data — workstream is empty`);
     }
   }
   return out;
@@ -198,6 +218,93 @@ export async function importRows(key: ModuleKey, incoming: Record<string, unknow
   markChanged(key, rows.map((r) => r[idKey]!), by);
   await persist();
   return { added, updated, rows: mod.rows };
+}
+
+export interface ExcelSyncResult {
+  added: number;
+  updated: number;
+  removed: number;
+  /** True when there was no earlier version to compare with, so the file replaced the workstream. */
+  replaced: boolean;
+}
+
+/** Hash of the Excel file last synced into this workstream (to skip files that haven't really changed). */
+export const excelHashOf = (key: ModuleKey) => get(key).excel?.hash;
+
+/**
+ * Applies a workstream's Excel file. Only what changed in Excel since the last synced version is applied:
+ * - a cell changed in Excel overwrites the app's value (Excel wins);
+ * - cells not changed in Excel keep any edit made in the app;
+ * - rows added in Excel are added, rows deleted from Excel are deleted;
+ * - new columns in Excel are added.
+ * With no earlier version to compare with (and no `fallbackBase`), the file replaces the workstream.
+ */
+export async function applyExcelSheet(key: ModuleKey, sheet: Sheet, file: string, hash: string, fallbackBase?: Row[]): Promise<ExcelSyncResult> {
+  const mod = get(key);
+  const idKey = WORKSTREAMS[key].idKey;
+  const idLabel = mod.columns.find((c) => c.key === idKey)?.label ?? idKey;
+  if (!sheet.columns.some((c) => c.key === idKey)) throw new DataError(`${file}: no "${idLabel}" column (record ID).`);
+  const ids = sheet.rows.map((r) => r[idKey] ?? '');
+  const bad = ids.filter((id, i) => !id || ids.indexOf(id) !== i);
+  if (bad.length) throw new DataError(`${file}: record IDs must be unique and not blank (problem rows: ${bad.slice(0, 5).join(', ') || 'blank'}).`);
+
+  const known = new Set(mod.columns.map((c) => c.key));
+  for (const c of sheet.columns) if (!known.has(c.key)) mod.columns.push(c);
+  const full = (r: Row): Row => Object.fromEntries(mod.columns.map((c) => [c.key, r[c.key] ?? '']));
+
+  const baseRows = mod.excel?.rows ?? fallbackBase;
+  const result: ExcelSyncResult = { added: 0, updated: 0, removed: 0, replaced: !baseRows };
+  const touched: string[] = [];
+
+  if (!baseRows) {
+    mod.rows = sheet.rows.map(full);
+    mod.changes = {};
+    result.added = mod.rows.length;
+  } else {
+    const base = new Map(baseRows.map((r) => [r[idKey], r]));
+    const incoming = new Set(ids);
+    // Rows deleted from Excel.
+    const before = mod.rows.length;
+    mod.rows = mod.rows.filter((r) => !(base.has(r[idKey]) && !incoming.has(r[idKey]!)));
+    result.removed = before - mod.rows.length;
+    for (const id of base.keys()) if (id && !incoming.has(id) && mod.changes) delete mod.changes[id];
+
+    const index = new Map(mod.rows.map((r, i) => [r[idKey], i]));
+    for (const row of sheet.rows) {
+      const id = row[idKey]!;
+      const i = index.get(id);
+      if (i === undefined) {
+        mod.rows.push(full(row));
+        result.added++;
+        touched.push(id);
+        continue;
+      }
+      const old = base.get(id);
+      const current = { ...mod.rows[i]! };
+      let changed = false;
+      for (const c of sheet.columns) {
+        const value = row[c.key] ?? '';
+        const changedInExcel = !old || value !== (old[c.key] ?? '');
+        if (changedInExcel && (current[c.key] ?? '') !== value) {
+          current[c.key] = value;
+          changed = true;
+        }
+      }
+      if (changed) {
+        mod.rows[i] = current;
+        result.updated++;
+        touched.push(id);
+      }
+    }
+  }
+
+  if (touched.length) markChanged(key, touched, `Excel: ${file}`);
+  const now = new Date().toISOString();
+  mod.excel = { file, hash, syncedAt: now, rows: sheet.rows };
+  mod.source = file;
+  mod.loadedAt = now;
+  await persist();
+  return result;
 }
 
 /** Admin: throw away all edits and reload from the spreadsheets. */

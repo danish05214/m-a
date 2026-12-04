@@ -40,6 +40,10 @@ export const config = {
   dataDir: env.DATA_DIR || 'data',
   /** Folder with the source spreadsheets (read once to seed the workstream data). */
   mockDataDir: env.MOCK_DATA_DIR || 'mock-data',
+  /** Folder with one sub-folder per workstream (Vendor, Contract, Application); a saved .xlsx there is synced automatically. */
+  excelDir: env.EXCEL_DIR || 'excel',
+  /** How often the Excel folders are checked for changes. */
+  excelPollSeconds: Math.min(Math.max(Number(env.EXCEL_POLL_SECONDS) || 5, 2), 300),
   /** Assistant via AAVA (used when all AAVA values are set). */
   aavaBaseUrl: env.AAVA_BASE_URL || 'https://int-ai.aava.ai',
   aavaApiKey: real(env.AAVA_API_KEY),

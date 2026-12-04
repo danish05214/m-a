@@ -1,7 +1,7 @@
 import type { Row, Sheet } from './excel.js';
 
 /**
- * Generated FP&A cost lines, used until a real FPA.xlsx is placed in backend/mock-data.
+ * Generated FP&A cost lines, used only when there is no FPA.xlsx in backend/excel/FPA (or backend/mock-data).
  * Deterministic: the same data every time. Some fields are left blank on purpose so the
  * completeness views have something to show.
  */

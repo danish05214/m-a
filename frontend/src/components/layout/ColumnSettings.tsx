@@ -68,7 +68,7 @@ export function ColumnSettings({ open, onClose, onExited, initialPage, pages }: 
     >
       <div className="flex flex-col gap-5 sm:flex-row">
         {/* Page tabs */}
-        <nav className="-mx-1 flex shrink-0 gap-1 overflow-x-auto px-1 pb-1 sm:mx-0 sm:w-44 sm:flex-col sm:overflow-visible sm:px-0" aria-label="Pages" role="tablist">
+        <nav className="-mx-1 flex shrink-0 gap-1 overflow-x-auto px-1 pb-1 sm:mx-0 sm:w-56 sm:flex-col sm:overflow-visible sm:px-0" aria-label="Pages" role="tablist">
           <p className="hidden px-3 pb-1 text-[11px] font-semibold tracking-wider text-slate-400 uppercase sm:block">Pages</p>
           {pages.map((p) => {
             const active = p.key === pageKey;
@@ -84,8 +84,8 @@ export function ColumnSettings({ open, onClose, onExited, initialPage, pages }: 
                 )}
               >
                 <p.icon className={cn('size-4 shrink-0', active ? 'text-brand-600' : 'text-slate-400')} />
-                <span className="flex-1">{p.title}</span>
-                <span className={cn('text-xs tabular-nums', active ? 'text-brand-600' : 'text-slate-400')}>
+                <span className="min-w-0 flex-1 truncate" title={p.title}>{p.title}</span>
+                <span className={cn('shrink-0 text-right text-xs tabular-nums', active ? 'text-brand-600' : 'text-slate-400')}>
                   {draft[p.key].length}/{p.columns.length}
                 </span>
               </button>

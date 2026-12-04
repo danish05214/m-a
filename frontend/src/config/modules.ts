@@ -14,10 +14,12 @@ const dueWithin = (rows: Row[], key: string, days: number) => {
 };
 
 /*
- * Vendor, Contract and IT columns come from the spreadsheets in backend/mock-data
+ * Vendor, Contract and IT columns come from the spreadsheets in backend/excel
  * (Vendor.xlsx, Contract.xlsx, Application.xlsx). Keys are the header in camelCase, the same rule the
  * server uses (backend/src/workstreams/config.ts). All spreadsheet columns are shown, in the
  * spreadsheet's order; users can hide any of them in Settings → Columns.
+ * FP&A comes from backend/excel/FPA/FPA.xlsx; its keys differ from the camelCase rule and are mapped
+ * per header in WORKSTREAMS.fpa.headerKeys (backend/src/workstreams/config.ts).
  */
 export const MODULES: Record<ModuleKey, ModuleConfig> = {
   vendor: {

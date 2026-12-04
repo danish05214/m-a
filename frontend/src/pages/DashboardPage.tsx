@@ -57,7 +57,7 @@ export function DashboardPage() {
               <Button
                 variant="secondary"
                 onClick={() => {
-                  if (window.confirm('Reload all workstreams from the spreadsheets in backend/mock-data? Edits and imports made in the app will be lost for everyone.')) {
+                  if (window.confirm('Reload all workstreams from the Excel files in backend/excel? Edits and imports made in the app will be lost for everyone.')) {
                     resetData()
                       .then(() => toast('All workstreams reloaded from the spreadsheets.'))
                       .catch((err: unknown) => toast(err instanceof Error ? err.message : 'Couldn’t reset the data.', 'error'));

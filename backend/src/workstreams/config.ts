@@ -1,8 +1,12 @@
 import type { ModuleKey } from '../types.js';
 
 export interface WorkstreamSource {
-  /** Spreadsheet in backend/mock-data. */
+  /** Spreadsheet name (looked for in backend/excel/<excelFolder>, then backend/mock-data). */
   file: string;
+  /** Folder in backend/excel whose .xlsx is synced live into this workstream. */
+  excelFolder?: string;
+  /** Spreadsheet header → column key, for headers whose key doesn't follow toKey() (e.g. "Cost Line ID" → costId). */
+  headerKeys?: Record<string, string>;
   /** Column (key) that uniquely identifies a record. */
   idKey: string;
   /** Columns that link a record to the rest of the data; a blank one counts as a "missing identifier" row. */
@@ -11,10 +15,23 @@ export interface WorkstreamSource {
 
 /** Kept in sync with idKey / completeness.identifierKeys in frontend/src/config/modules.ts. */
 export const WORKSTREAMS: Record<ModuleKey, WorkstreamSource> = {
-  vendor: { file: 'Vendor.xlsx', idKey: 'projectID', identifierKeys: ['acquiredCompanyVendorID', 'caresourceSAPID'] },
-  contract: { file: 'Contract.xlsx', idKey: 'projectID', identifierKeys: ['caresourceSAPID', 'currentCareSourceVendorID'] },
-  it: { file: 'Application.xlsx', idKey: 'projectID', identifierKeys: ['acquiredCompanyVendorID', 'vendorID'] },
-  fpa: { file: 'FPA.xlsx', idKey: 'costId', identifierKeys: ['vendorId', 'costCenter'] },
+  vendor: { file: 'Vendor.xlsx', excelFolder: 'Vendor', idKey: 'projectID', identifierKeys: ['acquiredCompanyVendorID', 'caresourceSAPID'] },
+  contract: { file: 'Contract.xlsx', excelFolder: 'Contract', idKey: 'projectID', identifierKeys: ['caresourceSAPID', 'currentCareSourceVendorID'] },
+  it: { file: 'Application.xlsx', excelFolder: 'Application', idKey: 'projectID', identifierKeys: ['acquiredCompanyVendorID', 'vendorID'] },
+  fpa: {
+    file: 'FPA.xlsx',
+    excelFolder: 'FPA',
+    idKey: 'costId',
+    identifierKeys: ['vendorId', 'costCenter'],
+    headerKeys: {
+      'Cost Line ID': 'costId',
+      'Acquired Company Vendor ID': 'vendorId',
+      'Annual Budget': 'budget',
+      'Actual Spend': 'actual',
+      'Finance Owner': 'owner',
+      'Q4 Forecast': 'forecast',
+    },
+  },
 };
 
 /**
