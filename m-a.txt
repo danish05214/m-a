@@ -1,0 +1,26 @@
+# Local settings for the SOT - ALIGN backend. Contains secrets: never commit or share this file.
+
+PORT=4310
+NODE_ENV=development
+
+# Signs sign-in cookies (generated for you). Keep it secret.
+JWT_SECRET=ZsiPRrv7IR4resReaMqhNP6QM3zlmf1OmKNR_nLm-HClZVkYO8J7d0uhhpYFSDLM
+SESSION_HOURS=8
+
+CORS_ORIGIN=http://localhost:5173
+DATA_DIR=data
+MOCK_DATA_DIR=mock-data
+ALLOW_DEMO_USERS=
+
+# Assistant via Claude: only used if the AAVA values below are not set
+ANTHROPIC_API_KEY=
+ANTHROPIC_MODEL=claude-sonnet-5-5
+
+# ── AAVA agent (for the chat assistant) ─────────────────────────────────
+# The chat assistant sends each question to this agent. All four values are needed;
+# restart the backend after changing them.
+AAVA_BASE_URL=https://int-ai.aava.ai
+AAVA_API_KEY=eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJEYW5pc2ggTWVyYWoiLCJpYXQiOjE3OTU2OTU2OTAsImV4cCI6MTgyODY1NTk5OSwiYXBwaWQiOiIzMzE0N2FhNC05ZDE4LTQ4NjAtODBiZC00NWM0ZDc2YzhjM2QiLCJ1bmlxdWVfbmFtZSI6ImRhbmlzaC5tZXJhakBhc2NlbmRpb24uY29tIiwiZG9tYWluIjoiaW50LWFpLmFhdmEuYWkiLCJ1c2VyRGV0YWlscyI6IllZcFBQQURpVTcxUTVkQmFzR2ZLSjl2TnFBOWVuR3B6ZS9lMnNVWnRob1ZYNENZQkxqeDEvaFF6QU9rMEFFZCtFbHNRWEtRV1RqZU5aSW5lZFA1WGVtdmNrWnJDaXpQbDZuOGhrVVdnS2R0bGtYZEhoS0U1ak4zeU5WY0kvV3FFTkVFRU1nbnAyUzJOT3BMYTRRTWorQm1KVW4wTGwvTDNvY3dOM1BlU0JQcz0ifQ.Ick7qzxr_22bsL4HZknwp561a93G0w0mbxL99dl2eCV9P75t8nNIz55lMVJxp-JoLVIqdgWzPTxCVjYS0SSHq9-nB5Z5mJQBRlBEB-Khp07-sKd-i_k0UC_-tOgeLrttjaa4FR6QdMv5N9nmFBUiuvhXtXjmnN850S_rsLb8KKFIh4vlWp2PnVRTg_soETevlXXIJEEtY0Hf_UddKcQgG9fDERJKv5ZfJ8DGuRc6hvken1kco-wiv4LYgQDQbHd2PkuPANZ2d3GgoYWOt_lBIg0ztZ0HnvAWwkQlp5kHwjMsvwA1adbebSMJTtlsuAZSOUzrbbMEjgA80AeVZajNLQ
+AAVA_AGENT_ID=67177
+AAVA_USER_EMAIL=danish.meraj@ascendion.com
+AAVA_TIMEOUT_SECONDS=120
