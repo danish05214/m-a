@@ -32,10 +32,13 @@ export interface ActionItem {
 
 const isBlank = (v: string | undefined) => !v || !v.trim();
 
-/** Fields that count toward completeness (every column except the record ID and any excluded ones). */
+/**
+ * Fields that count toward completeness: every column except the record ID, any excluded ones and checkboxes
+ * (an unticked checkbox is an answer, not missing data).
+ */
 export function trackedColumns(cfg: ModuleConfig): ColumnDef[] {
   const exclude = new Set([cfg.idKey, ...(cfg.completeness?.exclude ?? [])]);
-  return cfg.columns.filter((c) => !exclude.has(c.key));
+  return cfg.columns.filter((c) => !exclude.has(c.key) && c.type !== 'checkbox');
 }
 
 export function isTracked(cfg: ModuleConfig, key: string): boolean {

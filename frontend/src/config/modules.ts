@@ -16,8 +16,9 @@ const dueWithin = (rows: Row[], key: string, days: number) => {
 /*
  * Vendor, Contract and IT columns come from the spreadsheets in backend/excel
  * (Vendor.xlsx, Contract.xlsx, Application.xlsx). Keys are the header in camelCase, the same rule the
- * server uses (backend/src/workstreams/config.ts). All spreadsheet columns are shown, in the
- * spreadsheet's order; users can hide any of them in Settings → Columns.
+ * server uses (backend/src/workstreams/config.ts). All spreadsheet columns are shown, grouped with related
+ * columns; users can hide any of them in Settings → Columns. Columns added for SOT items 4–6 are also listed
+ * in WORKSTREAMS[…].addedHeaders on the server.
  * FP&A comes from backend/excel/FPA/FPA.xlsx; its keys differ from the camelCase rule and are mapped
  * per header in WORKSTREAMS.fpa.headerKeys (backend/src/workstreams/config.ts).
  */
@@ -40,21 +41,23 @@ export const MODULES: Record<ModuleKey, ModuleConfig> = {
       ],
     },
     columns: [
+      // Only the fields on the Vendor field list (Fields Consolidated rows 3–18), in that order
       { key: 'projectID', label: "Project ID", required: true, width: 100 },
       { key: 'acquiredCompanyVendorID', label: "Acquired Company Vendor ID", width: 220 },
       { key: 'caresourceSAPID', label: "CareSource SAP ID", width: 156 },
       { key: 'vendorName', label: "Vendor Name", required: true, width: 210 },
       { key: 'vendorType', label: "Vendor Type", type: 'select', options: ["BPO", "Cloud Hosting", "Consulting", "Data Processing", "Hardware Supplier", "IT Services", "Managed Services", "Medical Services", "Printing/Mailing", "Professional Services", "Software License", "Staffing", "Telecom"], filterable: true, width: 108 },
-      { key: 'descriptionOfServices', label: "Description Of Services", type: 'textarea', width: 240 },
-      { key: 'active', label: "Active", type: 'select', options: ["Yes", "No"], badge: true, filterable: true, width: 100 },
-      { key: 'medicalExpense', label: "Medical Expense", type: 'select', options: ["Admin Expense", "Medical Expense"], filterable: true, width: 140 },
+      { key: 'toBEVendorType', label: "TO BE Vendor Type", width: 172 },
+      { key: 'descriptionOfServices', label: "Description of Services", type: 'textarea', width: 240 },
+      { key: 'active', label: "Active (Y/N)", type: 'select', options: ["Yes", "No"], badge: true, filterable: true, width: 120 },
+      { key: 'medicalExpense', label: "Admin or Medical Expense", type: 'select', options: ["Admin Expense", "Medical Expense"], filterable: true, width: 200 },
       { key: 'acquiredCompanyBusinessOwner', label: "Acquired Company Business Owner", width: 220 },
       { key: 'caresourceBusinessOwner', label: "CareSource Business Owner", width: 220 },
-      { key: 'annualSpendAmount', label: "Annual Spend Amount", type: 'number', currency: true, width: 172 },
+      { key: 'annualSpendAmount', label: "Vendor Annual Spend Amount", type: 'number', currency: true, width: 220 },
       { key: 'vendorMonthlySpendAmount', label: "Vendor Monthly Spend Amount", type: 'number', currency: true, width: 220 },
       { key: 'sprint', label: "Sprint", type: 'select', options: ["Sprint 1", "Sprint 2", "Sprint 3", "Sprint 4", "Sprint 5", "Sprint 6", "Sprint 7", "Sprint 8", "Sprint 9", "Sprint 10", "Sprint 11", "Sprint 12"], width: 100 },
-      { key: 'currentCareSourceVendor', label: "Current CareSource Vendor", type: 'select', options: ["Yes", "No"], width: 220 },
-      { key: 'status', label: "Status", badge: true, width: 100 },
+      { key: 'currentCareSourceVendor', label: "Current CareSource Vendor Y/N", type: 'select', options: ["Yes", "No"], width: 220 },
+      { key: 'outcomes', label: "Outcomes", type: 'textarea', width: 240 },
     ],
     stats: (rows) => [
       { label: 'Total vendors', value: String(rows.length), tone: 'brand' },
@@ -72,70 +75,74 @@ export const MODULES: Record<ModuleKey, ModuleConfig> = {
     idKey: 'projectID',
     nameKey: 'supplier',
     completeness: {
-      identifierKeys: ['caresourceSAPID', 'currentCareSourceVendorID'],
+      identifierKeys: ['caresourceSAPID'],
       exclude: ['notes'],
       actions: [
         { field: 'reason', label: 'Record the reason for each disposition' },
         { field: 'expirationDate', label: 'Backfill missing expiration dates' },
         { field: 'acquiredCompanyBusinessOwner', label: 'Assign a business owner' },
         { field: 'baa', label: 'Confirm whether a BAA is in place' },
+        { field: 'caresourceBusinessOwner', label: 'Assign a CareSource owner' },
       ],
     },
+    // Only the fields on the Contract field list (Fields Consolidated rows 3–146), in that order.
     columns: [
-      { key: 'projectID', label: "Project ID", required: true, width: 100 },
-      { key: 'supplier', label: "Supplier", required: true, width: 210 },
-      { key: 'caresourceSAPID', label: "CareSource SAP ID", width: 156 },
-      { key: 'inAriba', label: "In Ariba", type: 'select', options: ["Yes", "No"], width: 100 },
-      { key: 'hierarchicalType', label: "Hierarchical Type", type: 'select', options: ["Child", "Parent", "Standalone"], width: 156 },
-      { key: 'parentAgreement', label: "Parent Agreement", width: 148 },
-      { key: 'sprint', label: "Sprint", type: 'select', options: ["Sprint 1", "Sprint 2", "Sprint 3", "Sprint 4", "Sprint 5", "Sprint 6", "Sprint 7", "Sprint 8", "Sprint 9", "Sprint 10", "Sprint 11", "Sprint 12"], width: 100 },
-      { key: 'currentCareSourceVendorID', label: "Current CareSource Vendor ID", width: 220 },
-      { key: 'notes', label: "Notes", type: 'textarea', width: 240 },
-      { key: 'existingVendorUsedForSameService', label: "Existing Vendor Used For Same Service", type: 'select', options: ["Yes", "No"], width: 220 },
-      { key: 'contractSpendOver500KAnnually', label: "Contract Spend Over 500K Annually", type: 'select', options: ["Yes", "No"], width: 220 },
-      { key: 'sharingMemberPHIWithVendor', label: "Sharing Member PHI With Vendor", type: 'select', options: ["Yes", "No"], filterable: true, width: 220 },
-      { key: 'baa', label: "BAA", type: 'select', options: ["Yes", "No"], badge: true, width: 100 },
-      { key: 'disposition', label: "Disposition", type: 'select', options: ["Consolidate", "Migrate", "Replace", "Retain", "Retire", "TBD"], badge: true, filterable: true, width: 108 },
-      { key: 'reason', label: "Reason", type: 'select', options: ["Better pricing available", "Business as usual", "Compliance requirement", "Consolidating vendors", "Merging into parent agreement", "Service no longer needed"], width: 100 },
-      { key: 'ariba', label: "Ariba", type: 'select', options: ["Yes", "No"], width: 100 },
-      { key: 'crw', label: "CRW#", width: 100 },
-      { key: 'onceLoaded', label: "Once Loaded", type: 'select', options: ["Yes", "No"], width: 108 },
-      { key: 'csPreferredVendor', label: "CS Preferred Vendor", type: 'select', options: ["Yes", "No"], width: 172 },
-      { key: 'delegated', label: "Delegated", type: 'select', options: ["Yes", "No"], width: 100 },
-      { key: 'willCSDataTransferredToVendor', label: "Will CS Data Transferred To Vendor", type: 'select', options: ["Yes", "No"], width: 220 },
-      { key: 'regulatoryAddendums', label: "Regulatory Addendums", type: 'select', options: ["Yes", "No"], width: 180 },
-      { key: 'slaInContract', label: "SLA In Contract", type: 'select', options: ["Yes", "No"], width: 140 },
-      { key: 'stateNotification', label: "State Notification", type: 'select', options: ["Yes", "No"], width: 164 },
-      { key: 'stateApprovedNoticePeriod', label: "State Approved Notice Period", type: 'select', options: ["30 days", "45 days", "60 days", "90 days", "N/A"], width: 220 },
-      { key: 'acquiredCompanyBusinessOwner', label: "Acquired Company Business Owner", width: 220 },
-      { key: 'sharedContract', label: "Shared Contract", type: 'select', options: ["Yes", "No"], width: 140 },
-      { key: 'fileName', label: "File Name", width: 100 },
-      { key: 'pages', label: "Pages", type: 'number', width: 100 },
-      { key: 'titles', label: "Titles", type: 'select', options: ["Amendment No. 1", "Business Associate Agreement", "Master Service Agreement", "Order Form", "Statement of Work"], width: 100 },
-      { key: 'filledTitle', label: "Filled Title", type: 'select', options: ["Yes", "No"], width: 116 },
-      { key: 'descriptionOfService', label: "Description Of Service", type: 'textarea', width: 240 },
-      { key: 'amount', label: "Amount", type: 'number', currency: true, width: 100 },
-      { key: 'newAnnualAmountCompletedBySourcing', label: "New Annual Amount Completed By Sourcing", type: 'number', currency: true, width: 220 },
-      { key: 'annualAmountSpend', label: "Annual Amount Spend", type: 'number', currency: true, width: 172 },
-      { key: 'commodity', label: "Commodity", type: 'select', options: ["Claims Processing", "Cloud/Infrastructure", "Consulting", "Facilities", "Hardware", "Medical Supplies", "Professional Services", "Software", "Staffing", "Telecom"], width: 100 },
-      { key: 'contractType', label: "Contract Type", type: 'select', options: ["Amendment", "Business Associate Agreement", "Data Use Agreement", "Master Service Agreement", "Purchase Order", "Renewal Agreement", "Software License Agreement", "Statement of Work"], filterable: true, width: 124 },
-      { key: 'expirationTermType', label: "Expiration Term Type", type: 'select', options: ["Auto-Renew", "Evergreen", "Fixed Term", "Month-to-Month"], width: 180 },
-      { key: 'autoRenewal', label: "Auto Renewal", type: 'select', options: ["Yes", "No"], width: 116 },
-      { key: 'maxAutorenewalsAlloweded', label: "Max Autorenewals Alloweded", type: 'select', options: ["0", "1", "2", "3", "Unlimited"], width: 220 },
-      { key: 'effectiveDate', label: "Effective Date", type: 'date', width: 132 },
-      { key: 'expirationDate', label: "Expiration Date", type: 'date', width: 140 },
-      { key: 'aareteExpirationDate', label: "Aarete Expiration Date", type: 'date', width: 196 },
-      { key: 'noticePeriod', label: "Notice Period", type: 'select', options: ["120 days", "30 days", "60 days", "90 days"], width: 124 },
-      { key: 'terminationClauses', label: "Termination Clauses", type: 'select', options: ["None Specified", "Termination for Cause", "Termination for Convenience", "Termination for Convenience and Cause"], width: 172 },
-      { key: 'terminationSectionNumber', label: "Termination Section Number", width: 220 },
-      { key: 'terminationCosts', label: "Termination Costs", type: 'number', currency: true, width: 156 },
-      { key: 'dateContractLetterSent', label: "Date Contract Letter Sent", width: 220 },
-      { key: 'vendorContact', label: "Vendor Contact", width: 132 },
-      { key: 'vendorContractAddress', label: "Vendor Contract Address", type: 'textarea', width: 240 },
-      { key: 'region', label: "Region", type: 'select', options: ["Midwest", "National", "Northeast", "Southeast", "Southwest", "West"], width: 100 },
-      { key: 'contractStatus', label: "Contract Status", type: 'select', options: ["Active", "Expired", "In Negotiation", "Pending Renewal", "Terminated"], badge: true, filterable: true, width: 140 },
-      { key: 'masterRecord', label: "Master Record", type: 'select', options: ["Yes", "No"], width: 124 },
-      { key: 'status', label: "Status", badge: true, width: 100 },
+      { key: 'projectID', label: "Project ID", required: true, width: 100 }, // 3 #
+      { key: 'caresourceSAPID', label: "CareSource SAP ID", width: 156 }, // 5
+      { key: 'vendorName', label: "Vendor Name", width: 210 }, // 6
+      { key: 'acquiredCompanyBusinessOwner', label: "Acquired Company Business Owner", width: 220 }, // 12
+      { key: 'caresourceBusinessOwner', label: "CareSource Business Owner", width: 220 }, // 13
+      { key: 'sprint', label: "Sprint", type: 'select', options: ["Sprint 1", "Sprint 2", "Sprint 3", "Sprint 4", "Sprint 5", "Sprint 6", "Sprint 7", "Sprint 8", "Sprint 9", "Sprint 10", "Sprint 11", "Sprint 12"], width: 100 }, // 16
+      { key: 'currentCareSourceVendor', label: "Current CareSource Vendor", type: 'select', options: ["Yes", "No"], width: 220 }, // 17
+      { key: 'supplier', label: "Supplier", required: true, width: 210 }, // 19
+      { key: 'inAriba', label: "In Ariba", type: 'select', options: ["Yes", "No"], width: 100 }, // 99
+      { key: 'hierarchicalType', label: "Hierarchical Type", type: 'select', options: ["Child", "Parent", "Standalone"], width: 156 }, // 100
+      { key: 'parentAgreement', label: "Parent Agreement", width: 148 }, // 101
+      { key: 'notes', label: "Notes", type: 'textarea', width: 240 }, // 102
+      { key: 'existingVendorUsedForSameService', label: "Existing Vendor Used For Same Service", type: 'select', options: ["Yes", "No"], width: 220 }, // 103
+      { key: 'contractSpendOver500KAnnually', label: "Contract Spend Over 500K Annually", type: 'select', options: ["Yes", "No"], width: 220 }, // 104
+      { key: 'sharingMemberPHIWithVendor', label: "Sharing Member PHI With Vendor", type: 'select', options: ["Yes", "No"], filterable: true, width: 220 }, // 105
+      { key: 'baa', label: "BAA", type: 'select', options: ["Yes", "No"], badge: true, width: 100 }, // 106
+      { key: 'disposition', label: "Disposition", type: 'select', options: ["Consolidate", "Migrate", "Replace", "Retain", "Retire", "TBD"], badge: true, filterable: true, width: 108 }, // 107
+      { key: 'reason', label: "Reason", type: 'select', options: ["Better pricing available", "Business as usual", "Compliance requirement", "Consolidating vendors", "Merging into parent agreement", "Service no longer needed"], width: 100 }, // 108
+      { key: 'crw', label: "CRW#", width: 100 }, // 109 Ariba CRW #
+      { key: 'onceLoaded', label: "Once Loaded", type: 'select', options: ["Yes", "No"], width: 108 }, // 110
+      { key: 'csPreferredVendor', label: "CS Preferred Vendor", type: 'select', options: ["Yes", "No"], width: 172 }, // 111
+      { key: 'delegated', label: "Delegated", type: 'select', options: ["Yes", "No"], width: 100 }, // 112
+      { key: 'willCSDataTransferredToVendor', label: "Will CS Data Transferred To Vendor", type: 'select', options: ["Yes", "No"], width: 220 }, // 113
+      { key: 'regulatoryAddendums', label: "Regulatory Addendums", type: 'select', options: ["Yes", "No"], width: 180 }, // 114
+      { key: 'slaInContract', label: "SLA In Contract", type: 'select', options: ["Yes", "No"], width: 140 }, // 115
+      { key: 'stateNotification', label: "State Notification", type: 'select', options: ["Yes", "No"], width: 164 }, // 116
+      { key: 'stateApprovedNoticePeriod', label: "State Approved Notice Period", type: 'select', options: ["30 days", "45 days", "60 days", "90 days", "N/A"], width: 220 }, // 117
+      { key: 'caresourceCostCenterCode', label: "CareSource Cost Center Code", width: 220 }, // 118
+      { key: 'caresourceGeneralLedgerCode', label: "CareSource General Ledger Code", width: 240 }, // 119
+      { key: 'sharedContract', label: "Shared Contract", type: 'select', options: ["Yes", "No"], width: 140 }, // 120
+      { key: 'fileName', label: "File Name", width: 100 }, // 121
+      { key: 'pages', label: "Pages", type: 'number', width: 100 }, // 122
+      { key: 'titles', label: "Titles", type: 'select', options: ["Amendment No. 1", "Business Associate Agreement", "Master Service Agreement", "Order Form", "Statement of Work"], width: 100 }, // 123
+      { key: 'filledTitle', label: "Filled Title", type: 'select', options: ["Yes", "No"], width: 116 }, // 124
+      { key: 'descriptionOfService', label: "Description Of Service", type: 'textarea', width: 240 }, // 125
+      { key: 'amount', label: "Amount", type: 'number', currency: true, width: 100 }, // 126
+      { key: 'newAnnualAmountCompletedBySourcing', label: "New Annual Amount Completed By Sourcing", type: 'number', currency: true, width: 220 }, // 127
+      { key: 'annualAmountSpend', label: "Annual Amount Spend", type: 'number', currency: true, width: 172 }, // 128
+      { key: 'commodity', label: "Commodity", type: 'select', options: ["Claims Processing", "Cloud/Infrastructure", "Consulting", "Facilities", "Hardware", "Medical Supplies", "Professional Services", "Software", "Staffing", "Telecom"], width: 100 }, // 129
+      { key: 'contractType', label: "Contract Type", type: 'select', options: ["Amendment", "Business Associate Agreement", "Data Use Agreement", "Master Service Agreement", "Purchase Order", "Renewal Agreement", "Software License Agreement", "Statement of Work"], filterable: true, width: 124 }, // 130
+      { key: 'expirationTermType', label: "Expiration Term Type", type: 'select', options: ["Auto-Renew", "Evergreen", "Fixed Term", "Month-to-Month"], width: 180 }, // 131
+      { key: 'autoRenewal', label: "Auto Renewal", type: 'select', options: ["Yes", "No"], width: 116 }, // 132
+      { key: 'maxAutorenewalsAlloweded', label: "Max Autorenewals Alloweded", type: 'select', options: ["0", "1", "2", "3", "Unlimited"], width: 220 }, // 133
+      { key: 'effectiveDate', label: "Effective Date", type: 'date', width: 132 }, // 134
+      { key: 'expirationDate', label: "Expiration Date", type: 'date', width: 140 }, // 135
+      { key: 'aareteExpirationDate', label: "Aarete Expiration Date", type: 'date', width: 196 }, // 136
+      { key: 'noticePeriod', label: "Notice Period", type: 'select', options: ["120 days", "30 days", "60 days", "90 days"], width: 124 }, // 137
+      { key: 'terminationClauses', label: "Termination Clauses", type: 'select', options: ["None Specified", "Termination for Cause", "Termination for Convenience", "Termination for Convenience and Cause"], width: 172 }, // 138
+      { key: 'terminationSectionNumber', label: "Termination Section Number", width: 220 }, // 139
+      { key: 'terminationCosts', label: "Termination Costs", type: 'number', currency: true, width: 156 }, // 140
+      { key: 'dateContractLetterSent', label: "Date Contract Letter Sent", width: 220 }, // 141
+      { key: 'vendorContact', label: "Vendor Contact", width: 132 }, // 142
+      { key: 'vendorContractAddress', label: "Vendor Contract Address", type: 'textarea', width: 240 }, // 143
+      { key: 'region', label: "Region", type: 'select', options: ["Midwest", "National", "Northeast", "Southeast", "Southwest", "West"], width: 100 }, // 144
+      { key: 'contractStatus', label: "Contract Status", type: 'select', options: ["Active", "Expired", "In Negotiation", "Pending Renewal", "Terminated"], badge: true, filterable: true, width: 140 }, // 145
+      { key: 'masterRecord', label: "Master Record", type: 'select', options: ["Yes", "No"], width: 124 }, // 146
     ],
     stats: (rows) => {
       const phiNoBaa = rows.filter((r) => r.sharingMemberPHIWithVendor === 'Yes' && r.baa === 'No').length;
@@ -156,63 +163,74 @@ export const MODULES: Record<ModuleKey, ModuleConfig> = {
     idKey: 'projectID',
     nameKey: 'appName',
     completeness: {
-      identifierKeys: ['acquiredCompanyVendorID', 'vendorID'],
+      identifierKeys: ['acquiredCompanyVendorID'],
       actions: [
         { field: 'encryptionMethod', label: 'Document the encryption method' },
         { field: 'whoCanAccessVendorData', label: 'Document who can access vendor data' },
         { field: 'decomOwnerOrContact', label: 'Assign a decommission owner' },
-        { field: 'itOwner', label: 'Assign an IT owner' },
+        { field: 'caresourceSAPID', label: 'Link applications to a vendor SAP ID' },
       ],
     },
     columns: [
-      { key: 'projectID', label: "Project ID", required: true, width: 100 },
-      { key: 'acquiredCompanyVendorID', label: "Acquired Company Vendor ID", width: 220 },
-      { key: 'vendorID', label: "Vendor ID", width: 100 },
-      { key: 'vendorName', label: "Vendor Name", width: 210 },
-      { key: 'appName', label: "App Name", required: true, width: 210 },
-      { key: 'vendorType', label: "Vendor Type", type: 'select', options: ["Contract", "Payee", "Provider"], width: 108 },
-      { key: 'descriptionOfService', label: "Description Of Service", type: 'textarea', width: 240 },
-      { key: 'active', label: "Active", type: 'select', options: ["Yes", "No"], badge: true, width: 100 },
-      { key: 'adminOrMedicalExpense', label: "Admin or Medical Expense", type: 'select', options: ["Admin Expense", "Medical Expense"], width: 212 },
-      { key: 'acquiredCompanyBusinessOwner', label: "Acquired Company Business Owner", width: 220 },
-      { key: 'caresourceBusinessOwner', label: "CareSource Business Owner", width: 220 },
-      { key: 'sprint', label: "Sprint", type: 'select', options: ["Sprint 1", "Sprint 2", "Sprint 3", "Sprint 4", "Sprint 5", "Sprint 6", "Sprint 7", "Sprint 8", "Sprint 9", "Sprint 10", "Sprint 11", "Sprint 12"], width: 100 },
-      { key: 'itContract', label: "IT Contract", type: 'select', options: ["Yes", "No"], width: 108 },
-      { key: 'csITOwner', label: "CS IT Owner", width: 108 },
-      { key: 'eshITOwner', label: "ESH IT Owner", width: 116 },
-      { key: 'decommissionInScopeVendor', label: "Decommission in Scope Vendor", type: 'select', options: ["Yes", "No"], width: 220 },
-      { key: 'outboundDataNeeds', label: "Outbound Data Needs", type: 'select', options: ["Yes", "No"], width: 172 },
-      { key: 'inboundDataNeeds', label: "Inbound Data Needs", type: 'select', options: ["Yes", "No"], width: 164 },
-      { key: 'isThereAnyAIOrMachineLearning', label: "Is There Any AI or Machine Learning", type: 'select', options: ["Yes", "No"], width: 220 },
-      { key: 'dataIncludePHI', label: "Data Include PHI", type: 'select', options: ["Yes", "No"], badge: true, filterable: true, width: 148 },
-      { key: 'typesOfPHI', label: "Types Of PHI", type: 'select', options: ["Behavioral Health Records", "Claims Data", "Diagnosis Codes", "Lab Results", "N/A", "Name, DOB, SSN", "Prescription History"], width: 116 },
-      { key: 'historicalDataNeeds', label: "Historical Data Needs", type: 'select', options: ["Yes", "No"], width: 188 },
-      { key: 'sourceDataLocation', label: "Source Data Location", type: 'select', options: ["AWS GovCloud", "AWS US-East-1", "Azure East US 2", "GCP us-central1", "On-Prem Columbus DC", "Vendor Managed Data Center"], width: 180 },
-      { key: 'destinationDataLocation', label: "Destination Data Location", type: 'select', options: ["AWS GovCloud", "AWS US-East-1", "Azure East US 2", "GCP us-central1", "On-Prem Columbus DC", "Vendor Managed Data Center"], width: 220 },
-      { key: 'amountOfDataRetained', label: "Amount of Data Retained", type: 'select', options: ["1 years", "10 years", "2 years", "3 years", "5 years", "7 years"], width: 204 },
-      { key: 'vendorChargeToSendShareArchive', label: "Vendor Charge To Send/Share Archive", type: 'select', options: ["Yes", "No"], width: 220 },
-      { key: 'methodDataWillBeSent', label: "Method Data Will Be Sent", type: 'select', options: ["API/REST", "Direct DB Connection", "Managed File Transfer", "SFTP", "Secure Email", "VPN Tunnel"], width: 212 },
-      { key: 'encryptionMethod', label: "Encryption Method", type: 'select', options: ["AES-256", "N/A", "PGP", "SFTP with AES-256", "TLS 1.2", "TLS 1.3"], width: 156 },
-      { key: 'datePhysicalDataSent', label: "Date Physical Data Sent", type: 'date', width: 204 },
-      { key: 'whereWillDataBeStoreCS', label: "Where Will Data be Store:CS", type: 'select', options: ["AWS GovCloud", "AWS US-East-1", "Azure East US 2", "GCP us-central1", "On-Prem Columbus DC", "Vendor Managed Data Center"], width: 220 },
-      { key: 'whoCanAccessVendorData', label: "Who Can Access Vendor Data", type: 'select', options: ["All Authorized Staff", "Business Owner + IT", "IT Security Team", "Restricted - Named Individuals", "Vendor Admins Only"], width: 220 },
-      { key: 'decomOwnerOrContact', label: "Decom Owner or Contact", width: 196 },
-      { key: 'effectiveDate', label: "Effective Date", type: 'date', width: 132 },
-      { key: 'termDate', label: "Term Date", type: 'date', width: 100 },
-      { key: 'sowOfDetail', label: "SOW# Of Detail", width: 132 },
-      { key: 'totalSpendByYear', label: "Total Spend By Year", type: 'number', currency: true, width: 172 },
-      { key: 'monthlySpend', label: "Monthly Spend", type: 'number', currency: true, width: 124 },
-      { key: 'deploymentModel', label: "Deployment Model", type: 'select', options: ["Cloud", "OnPrep", "SaaS"], filterable: true, width: 148 },
-      { key: 'itOwner', label: "IT Owner", width: 100 },
-      { key: 'caresourceDestinationSystemTool', label: "CareSource Destination System/Tool", width: 220 },
-      { key: 'caresourceCapability', label: "CareSource Capability", type: 'select', options: ["Care Management", "Claims Management", "Compliance", "Data & Analytics", "Finance", "Human Resources", "IT Infrastructure", "Member Services", "Provider Network", "Sales & Marketing"], width: 188 },
-      { key: 'applicationDisposition', label: "Application Disposition", type: 'select', options: ["Consolidate", "Migrate", "Replace", "Retain", "Retire", "TBD"], badge: true, filterable: true, width: 204 },
-      { key: 'contractNoticePeriod', label: "Contract Notice Period", type: 'select', options: ["30 days", "60 days", "90 days"], width: 196 },
-      { key: 'contractRenewalPeriod', label: "Contract Renewal Period", type: 'select', options: ["1 year(s)", "2 year(s)", "3 year(s)"], width: 204 },
-      { key: 'contractCost', label: "Contract Cost", type: 'number', currency: true, width: 124 },
-      { key: 'dateToBeMigrated', label: "Date To Be Migrated", width: 172 },
-      { key: 'decomEndDate', label: "Decom End Date", width: 132 },
-      { key: 'status', label: "Status", badge: true, width: 100 },
+      // Only the fields on the IT field list (Fields Consolidated rows 3–158, struck-through rows included), in that order.
+      { key: 'projectID', label: "Project ID", required: true, width: 100 }, // 3
+      { key: 'acquiredCompanyVendorID', label: "Acquired Company Vendor ID", linksTo: { module: 'vendor', key: 'acquiredCompanyVendorID', label: 'vendor' }, width: 220 }, // 4
+      { key: 'caresourceSAPID', label: "CareSource SAP ID", linksTo: { module: 'contract', key: 'caresourceSAPID', label: 'contract' }, width: 156 }, // 5
+      { key: 'vendorName', label: "Vendor Name", width: 210 }, // 6
+      { key: 'vendorType', label: "Vendor Type", type: 'select', options: ["Contract", "Payee", "Provider"], width: 108 }, // 7
+      { key: 'active', label: "Active", type: 'select', options: ["Yes", "No"], badge: true, width: 100 }, // 10
+      { key: 'adminOrMedicalExpense', label: "Admin or Medical Expense", type: 'select', options: ["Admin Expense", "Medical Expense"], width: 212 }, // 11
+      { key: 'acquiredCompanyBusinessOwner', label: "Acquired Company Business Owner", width: 220 }, // 12
+      { key: 'caresourceBusinessOwner', label: "CareSource Business Owner", width: 220 }, // 13
+      { key: 'sprint', label: "Sprint", type: 'select', options: ["Sprint 1", "Sprint 2", "Sprint 3", "Sprint 4", "Sprint 5", "Sprint 6", "Sprint 7", "Sprint 8", "Sprint 9", "Sprint 10", "Sprint 11", "Sprint 12"], width: 100 }, // 16
+      { key: 'alias', label: "Alias", width: 156 }, // 20
+      { key: 'serviceType', label: "Service Type", width: 156 }, // 71
+      { key: 'appName', label: "App Name", required: true, width: 210 }, // 72 Name
+      { key: 'targetState', label: "Target State", width: 172 }, // 73
+      { key: 'caresourceCapability', label: "CareSource Capability", type: 'select', options: ["Care Management", "Claims Management", "Compliance", "Data & Analytics", "Finance", "Human Resources", "IT Infrastructure", "Member Services", "Provider Network", "Sales & Marketing"], width: 188 }, // 74 Capability
+      { key: 'applicationDisposition', label: "Application Disposition", type: 'select', options: ["Consolidate", "Migrate", "Replace", "Retain", "Retire", "TBD"], badge: true, filterable: true, width: 204 }, // 75 Disposition
+      { key: 'dateToBeMigrated', label: "Date To Be Migrated", type: 'date', width: 172 }, // 76
+      { key: 'decomEndDate', label: "Decom End Date", type: 'date', width: 140 }, // 77 = decommission target date (SOT item 6)
+      { key: 'description', label: "Description", type: 'textarea', width: 240 }, // 78
+      { key: 'deploymentModel', label: "Deployment Model", type: 'select', options: ["Cloud", "OnPrep", "SaaS"], filterable: true, width: 148 }, // 79
+      { key: 'commentsNotesReferenceAndHistoricalComments', label: "Comments/Notes/Reference and Historical Comments", type: 'textarea', width: 280 }, // 80
+      { key: 'decommissionInScopeVendor', label: "Decommission in Scope Vendor", type: 'select', options: ["Yes", "No"], width: 220 }, // 81
+      { key: 'outboundDataNeeds', label: "Outbound Data Needs", type: 'select', options: ["Yes", "No"], width: 172 }, // 82 (struck through)
+      { key: 'inboundDataNeeds', label: "Inbound Data Needs", type: 'select', options: ["Yes", "No"], width: 164 }, // 83 (struck through)
+      { key: 'isThereAnyAIOrMachineLearning', label: "Is There Any AI or Machine Learning", type: 'select', options: ["Yes", "No"], width: 220 }, // 84
+      { key: 'dataIncludePHI', label: "Data Include PHI", type: 'select', options: ["Yes", "No"], badge: true, filterable: true, width: 148 }, // 85
+      { key: 'typesOfPHI', label: "Types Of PHI", type: 'select', options: ["Behavioral Health Records", "Claims Data", "Diagnosis Codes", "Lab Results", "N/A", "Name, DOB, SSN", "Prescription History"], width: 116 }, // 86
+      { key: 'historicalDataNeeds', label: "Historical Data Needs", type: 'select', options: ["Yes", "No"], width: 188 }, // 87
+      { key: 'sourceDataLocation', label: "Source Data Location", type: 'select', options: ["AWS GovCloud", "AWS US-East-1", "Azure East US 2", "GCP us-central1", "On-Prem Columbus DC", "Vendor Managed Data Center"], width: 180 }, // 88 (struck through)
+      { key: 'destinationDataLocation', label: "Destination Data Location", type: 'select', options: ["AWS GovCloud", "AWS US-East-1", "Azure East US 2", "GCP us-central1", "On-Prem Columbus DC", "Vendor Managed Data Center"], width: 220 }, // 89 (struck through)
+      { key: 'amountOfDataRetained', label: "Amount of Data Retained", type: 'select', options: ["1 years", "10 years", "2 years", "3 years", "5 years", "7 years"], width: 204 }, // 90 (struck through)
+      { key: 'vendorChargeToSendShareArchive', label: "Vendor Charge To Send/Share Archive", type: 'select', options: ["Yes", "No"], width: 220 }, // 91
+      { key: 'methodDataWillBeSent', label: "Method Data Will Be Sent", type: 'select', options: ["API/REST", "Direct DB Connection", "Managed File Transfer", "SFTP", "Secure Email", "VPN Tunnel"], width: 212 }, // 92 (struck through)
+      { key: 'encryptionMethod', label: "Encryption Method", type: 'select', options: ["AES-256", "N/A", "PGP", "SFTP with AES-256", "TLS 1.2", "TLS 1.3"], width: 156 }, // 93 (struck through)
+      { key: 'datePhysicalDataSent', label: "Date Physical Data Sent", type: 'date', width: 204 }, // 94 (struck through)
+      { key: 'whereWillDataBeStoreCS', label: "Where Will Data be Store:CS", type: 'select', options: ["AWS GovCloud", "AWS US-East-1", "Azure East US 2", "GCP us-central1", "On-Prem Columbus DC", "Vendor Managed Data Center"], width: 220 }, // 95 (struck through)
+      { key: 'whoCanAccessVendorData', label: "Who Can Access Vendor Data", type: 'select', options: ["All Authorized Staff", "Business Owner + IT", "IT Security Team", "Restricted - Named Individuals", "Vendor Admins Only"], width: 220 }, // 96 (struck through)
+      { key: 'decomOwnerOrContact', label: "Decom Owner or Contact", width: 196 }, // 97
+      { key: 'deadline', label: "Deadline", type: 'date', width: 120 }, // 98
+      { key: 'notes', label: "Notes", type: 'textarea', width: 240 }, // 102
+      { key: 'descriptionOfService', label: "Description Of Service", type: 'textarea', width: 240 }, // 125 Description of Services
+      { key: 'expirationTermType', label: "Expiration Term Type", type: 'select', options: ["Auto-Renew", "Evergreen", "Fixed Term", "Month-to-Month"], width: 180 }, // 131
+      { key: 'effectiveDate', label: "Effective Date", type: 'date', width: 132 }, // 134
+      { key: 'expirationDate', label: "Expiration Date", type: 'date', width: 140 }, // 135
+      { key: 'contractNoticePeriod', label: "Contract Notice Period", type: 'select', options: ["30 days", "60 days", "90 days"], width: 196 }, // 137 NoticePeriod
+      { key: 'documentLink', label: "Document Link", url: true, width: 220 }, // 147
+      { key: 'itContract', label: "IT Contract", type: 'select', options: ["Yes", "No"], width: 108 }, // 148
+      { key: 'csITOwner', label: "CS IT Owner", width: 108 }, // 149
+      { key: 'csITOwnerRationale', label: "CS IT Owner Rationale", type: 'textarea', width: 240 }, // 150
+      { key: 'triageNotesAssumptions', label: "Triage Notes & Assumptions", type: 'textarea', width: 240 }, // 151
+      { key: 'earlyIntegrationRating', label: "Early Integration Rating", width: 196 }, // 152
+      { key: 'acquiredCompanyITOwner', label: "Acquired Company IT Owner", width: 220 }, // 153
+      { key: 'contractCost', label: "Contract Cost", type: 'number', currency: true, width: 124 }, // 154
+      { key: 'totalSpendByYear', label: "Total Spend By Year", type: 'number', currency: true, width: 172 }, // 155
+      { key: 'vendorInvoiceFrequency', label: "Vendor Invoice Frequency", type: 'select', options: ["Monthly", "Quarterly", "Semi-Annually", "Annually", "One-Time", "As Needed"], width: 200 }, // 156
+      { key: 'placeholderOnPaymentDetails', label: "Placeholder on Payment Details", type: 'textarea', width: 240 }, // 157
+      { key: 'paidInFull', label: "Paid in Full", type: 'checkbox', width: 120 }, // 157
+      { key: 'laborNonLaborBoth', label: "Labor/Non-Labor/Both", type: 'select', options: ["Labor", "Non-Labor", "Both"], filterable: true, width: 196 }, // 158
     ],
     stats: (rows) => [
       { label: 'Applications', value: String(rows.length), tone: 'brand' },

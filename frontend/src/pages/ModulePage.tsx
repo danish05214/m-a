@@ -1,6 +1,6 @@
-import { Download, Save, Upload, X } from 'lucide-react';
-import { useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Download, ExternalLink, Save, Upload, X } from 'lucide-react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { DataTable } from '../components/data/DataTable';
 import { ImportDialog } from '../components/data/ImportDialog';
 import { Button } from '../components/ui/Button';
@@ -12,23 +12,92 @@ import { useData } from '../context/DataContext';
 import { useAccess } from '../hooks/useAccess';
 import { useVisibleColumns } from '../context/SettingsContext';
 import { useToast } from '../context/ToastContext';
-import type { ModuleKey, Row } from '../types';
+import type { ColumnDef, ModuleConfig, ModuleKey, Row } from '../types';
 import { isTracked } from '../utils/completeness';
 import { downloadText, toCSV } from '../utils/csv';
+import { isChecked } from '../utils/format';
+
+const stop = (e: { stopPropagation: () => void }) => e.stopPropagation(); // clicking a link mustn't select the row
+const linkCls = 'inline-flex items-center gap-1 font-medium text-brand-700 hover:underline';
+
+/**
+ * Table cell content: "Missing" for a blank tracked field, a link for a document address (ColumnDef.url) or for a
+ * value that points at records in another workstream (ColumnDef.linksTo); undefined = the table's default.
+ */
+function renderCell(config: ModuleConfig, c: ColumnDef, row: Row, counts?: Map<string, number>): ReactNode | undefined {
+  const v = (row[c.key] ?? '').trim();
+  if (c.type === 'checkbox') {
+    const on = isChecked(v);
+    return <input type="checkbox" checked={on} readOnly tabIndex={-1} aria-label={`${c.label}: ${on ? 'Yes' : 'No'}`} className="pointer-events-none size-4 accent-brand-600" />;
+  }
+  if (c.key !== config.idKey && !v && isTracked(config, c.key)) {
+    return <span className="rounded-md bg-red-50 px-1.5 py-0.5 font-sans text-[11px] font-medium text-red-700">Missing</span>;
+  }
+  if (c.url && /^https?:\/\//i.test(v)) {
+    return (
+      <a href={v} target="_blank" rel="noopener noreferrer" onClick={stop} className={linkCls}>
+        Open document <ExternalLink className="size-3.5" aria-hidden="true" />
+      </a>
+    );
+  }
+  if (c.linksTo && v && counts) {
+    const { module: target, key, label } = c.linksTo;
+    const n = counts.get(v) ?? 0;
+    if (!n) {
+      return (
+        <span title={`No ${MODULES[target].title} record has ${v}`}>
+          {v} <span className="rounded-md bg-amber-50 px-1.5 py-0.5 font-sans text-[11px] font-medium text-amber-700">No {label} found</span>
+        </span>
+      );
+    }
+    return (
+      <Link
+        to={`${MODULES[target].path}?field=${encodeURIComponent(key)}&value=${encodeURIComponent(v)}`}
+        onClick={stop}
+        className={linkCls}
+        title={`Open ${n} ${label} record${n === 1 ? '' : 's'} in ${MODULES[target].title}`}
+      >
+        {v}
+        <span className="font-normal text-slate-400">· {n} {label}{n === 1 ? '' : 's'}</span>
+      </Link>
+    );
+  }
+  return undefined;
+}
 
 /** Generic list page used by Vendor, Contract, IT and FP&A. Keyed by module in App so state resets on switch. */
 export function ModulePage({ module }: { module: ModuleKey }) {
   const config = MODULES[module];
   const { data, updateRows, importRows } = useData();
   const toast = useToast();
-  const canEdit = useAccess().canEdit(module); // Viewers are read-only in this workstream
+  const access = useAccess();
+  const canEdit = access.canEdit(module); // Viewers are read-only in this workstream
   const rows = data[module];
 
   // ?missing=<field> (from the dashboards) shows only records where that field is blank.
   const [params, setParams] = useSearchParams();
   const missingKey = params.get('missing') ?? '';
   const missingCol = isTracked(config, missingKey) ? config.columns.find((c) => c.key === missingKey) : undefined;
-  const tableRows = missingCol ? rows.filter((r) => !(r[missingCol.key] ?? '').trim()) : rows;
+  // ?field=<key>&value=<v> (from a link in another workstream, e.g. an application's vendor) shows only records with that value.
+  const linkValue = (params.get('value') ?? '').trim();
+  const linkCol = linkValue ? config.columns.find((c) => c.key === params.get('field')) : undefined;
+  let tableRows = missingCol ? rows.filter((r) => !(r[missingCol.key] ?? '').trim()) : rows;
+  if (linkCol) tableRows = tableRows.filter((r) => (r[linkCol.key] ?? '').trim() === linkValue);
+
+  // For columns that point at another workstream (ColumnDef.linksTo): value → number of matching records there.
+  const linkCounts = useMemo(() => {
+    const out: Record<string, Map<string, number>> = {};
+    for (const c of config.columns) {
+      if (!c.linksTo || !access.canAccess(c.linksTo.module)) continue;
+      const counts = new Map<string, number>();
+      for (const r of data[c.linksTo.module]) {
+        const v = (r[c.linksTo.key] ?? '').trim();
+        if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
+      }
+      out[c.key] = counts;
+    }
+    return out;
+  }, [config, data, access]);
 
   const [selected, setSelected] = useState<Set<string>>(new Set());
   // Checked rows become editable in the grid; their working copies live here, keyed by row id.
@@ -134,6 +203,13 @@ export function ModulePage({ module }: { module: ModuleKey }) {
         }
       />
 
+      {linkCol && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-brand-50 px-4 py-2.5 text-sm text-brand-900 ring-1 ring-brand-100">
+          Showing <b>{tableRows.length}</b> record{tableRows.length === 1 ? '' : 's'} with {linkCol.label} <b>{linkValue}</b>
+          <button onClick={() => setParams({}, { replace: true })} className="ml-auto font-medium text-brand-700 hover:underline">Show all records</button>
+        </div>
+      )}
+
       {missingCol && (
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-brand-50 px-4 py-2.5 text-sm text-brand-900 ring-1 ring-brand-100">
           Showing <b>{tableRows.length}</b> record{tableRows.length === 1 ? '' : 's'} missing <b>{missingCol.label}</b>
@@ -144,11 +220,7 @@ export function ModulePage({ module }: { module: ModuleKey }) {
       <DataTable
         columns={visibleColumns}
         rows={tableRows}
-        renderCell={(c, row) =>
-          c.key !== config.idKey && !(row[c.key] ?? '').trim() && isTracked(config, c.key) ? (
-            <span className="rounded-md bg-red-50 px-1.5 py-0.5 font-sans text-[11px] font-medium text-red-700">Missing</span>
-          ) : undefined
-        }
+        renderCell={(c, row) => renderCell(config, c, row, linkCounts[c.key])}
         idKey={config.idKey}
         selectable={canEdit}
         selectedIds={selected}

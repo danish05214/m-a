@@ -5,7 +5,7 @@ import path from 'node:path';
 import { config } from '../config.js';
 import { ALL_MODULES } from '../data/demoUsers.js';
 import type { ModuleKey } from '../types.js';
-import { WORKSTREAMS } from './config.js';
+import { toKey, WORKSTREAMS } from './config.js';
 import { newestWorkbook, readSheet, readSheetBuffer, type Row, type Sheet } from './excel.js';
 import { fpaSample } from './fpaSample.js';
 
@@ -64,6 +64,20 @@ function persist(): Promise<void> {
   return writeChain;
 }
 
+/**
+ * Adds the workstream's registered columns (WORKSTREAMS[key].addedHeaders) that the data doesn't have yet,
+ * blank on every record, so they can be edited before the SharePoint list export includes them.
+ * Returns true if anything was added.
+ */
+function ensureAddedColumns(key: ModuleKey, sheet: Sheet): boolean {
+  const known = new Set(sheet.columns.map((c) => c.key));
+  const missing = (WORKSTREAMS[key].addedHeaders ?? []).map((label) => ({ key: toKey(label), label })).filter((c) => !known.has(c.key));
+  if (!missing.length) return false;
+  sheet.columns.push(...missing);
+  for (const r of sheet.rows) for (const c of missing) r[c.key] ??= '';
+  return true;
+}
+
 /** Reads each workstream's spreadsheet: backend/excel/<folder> first, then mock-data (FP&A falls back to generated data). */
 async function loadFromSpreadsheets(): Promise<Store> {
   const out = {} as Store;
@@ -80,6 +94,7 @@ async function loadFromSpreadsheets(): Promise<Store> {
       if (!sheet.columns.some((c) => c.key === src.idKey)) throw new Error(`${label}: no "${src.idKey}" column (record ID).`);
       const dupes = ids.filter((id, i) => !id || ids.indexOf(id) !== i);
       if (dupes.length) throw new Error(`${label}: record IDs must be unique and not blank (problem rows: ${dupes.slice(0, 5).join(', ') || 'blank'}).`);
+      ensureAddedColumns(key, sheet);
       out[key] = { ...sheet, source: live?.name ?? src.file, loadedAt: now };
       // Remember the live file as already synced, so the folder check doesn't apply it a second time.
       if (live) out[key].excel = { file: live.name, hash: createHash('sha256').update(data).digest('hex'), syncedAt: now, rows: sheet.rows };
@@ -102,6 +117,12 @@ export async function initDataStore(): Promise<void> {
     if (parsed.modules && ALL_MODULES.every((k) => parsed.modules![k])) {
       store = parsed.modules;
       console.log(`[data] Loaded workstream data from ${storeFile()}`);
+      // Data saved before new columns were registered gets them (blank) now.
+      const added = ALL_MODULES.filter((k) => ensureAddedColumns(k, store![k]));
+      if (added.length) {
+        console.log(`[data] Added new columns to: ${added.join(', ')}`);
+        await persist();
+      }
       return;
     }
   } catch (err) {

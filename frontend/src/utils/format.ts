@@ -6,7 +6,11 @@ const usdCompact = new Intl.NumberFormat('en-US', { style: 'currency', currency:
 export const formatCurrency = (n: number) => usd.format(n);
 export const formatCompactCurrency = (n: number) => usdCompact.format(n);
 
+/** A checkbox column's value is ticked when it is "Yes" (also accepts true / Y / 1 / X from imports). */
+export const isChecked = (value: string | undefined) => /^(yes|y|true|1|x)$/i.test((value ?? '').trim());
+
 export function formatCell(col: ColumnDef, value: string | undefined): string {
+  if (col.type === 'checkbox') return isChecked(value) ? 'Yes' : 'No';
   if (value === undefined || value === '') return '';
   if (col.currency && !Number.isNaN(Number(value))) return usd.format(Number(value));
   if (col.type === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -48,6 +52,10 @@ const TONES: Record<string, Tone> = {
   create: 'green', enable: 'green', update: 'violet', disable: 'red', disabled: 'red', 'password reset': 'amber',
   administrator: 'violet', editor: 'blue', viewer: 'gray',
   'in review': 'blue',
+  // Disposition approval, validation and readiness statuses (SOT items 4 and 6)
+  'pending review': 'amber', 'recommendation entered': 'blue', 'under review': 'blue',
+  'pending validation': 'amber', validated: 'green', 'needs correction': 'red',
+  'not started': 'gray', 'at risk': 'red', complete: 'green', none: 'gray',
   expired: 'red', terminated: 'gray', 'pending renewal': 'amber', 'in negotiation': 'blue', tbd: 'amber', consolidate: 'blue', replace: 'blue', 'bulk edit': 'blue', 'wave 1': 'violet', 'wave 2': 'blue', 'wave 3': 'amber',
 };
 

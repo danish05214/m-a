@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, Inbox, Pencil, Search, Undo2, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { ColumnDef, Row } from '../../types';
-import { cn, formatCell } from '../../utils/format';
+import { cn, formatCell, isChecked } from '../../utils/format';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Select } from '../ui/Select';
@@ -321,6 +321,17 @@ function CellEditor({ col, value, onChange, error, changed, oldValue, disabled, 
     const opts = [...(col.options ?? [])];
     if (value && !opts.includes(value)) opts.push(value);
     input = <Select size="sm" value={value} onChange={onChange} options={opts} withTone={col.badge} disabled={disabled} invalid={!!error} className={stateCls} aria-label={label} />;
+  } else if (col.type === 'checkbox') {
+    input = (
+      <input
+        type="checkbox"
+        className={cn('size-4 accent-brand-600', changed && 'outline-2 outline-offset-2 outline-amber-400')}
+        checked={isChecked(value)}
+        disabled={disabled}
+        aria-label={label}
+        onChange={(e) => onChange(e.target.checked ? 'Yes' : 'No')}
+      />
+    );
   } else {
     const numeric = col.currency || col.type === 'number';
     input = (

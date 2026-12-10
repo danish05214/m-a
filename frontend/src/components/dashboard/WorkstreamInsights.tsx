@@ -42,7 +42,8 @@ function VendorView({ rows }: { rows: Row[] }) {
         { label: 'Inactive, still paid', value: String(inactivePaid.length), hint: `${money(sumOf(inactivePaid, 'annualSpendAmount'))} annual spend`, tone: inactivePaid.length ? 'red' : 'green' },
         { label: 'Already CareSource vendors', value: String(overlap.length), hint: `${money(sumOf(overlap, 'annualSpendAmount'))} overlapping spend`, tone: 'blue' },
       ]} />
-      <div className="mb-6 grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+
+      <div className="mb-6 grid gap-6 lg:grid-cols-2">
         <Panel title="Spend by vendor type" aside="Top 6 by annual spend">
           <BarList format={money} items={groupBy(rows, 'vendorType', 'annualSpendAmount').slice(0, 6).map((g) => ({ label: g.label, value: g.value, note: plural(g.count, 'vendor') }))} />
         </Panel>

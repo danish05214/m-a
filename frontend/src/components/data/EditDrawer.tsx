@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import type { ColumnDef, ModuleConfig, Row } from '../../types';
-import { cn, formatCell } from '../../utils/format';
+import { cn, formatCell, isChecked } from '../../utils/format';
 import { ChevronDown, Lock, Undo2 } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Select } from '../ui/Select';
@@ -259,8 +259,24 @@ function Field({ col, value, onChange, error, readOnly, bulk, change, rows, idKe
   const placeholder = bulk ? 'Keep existing' : undefined;
 
   let input: ReactNode;
-  if (col.type === 'select') {
-    const opts = [...(col.options ?? [])];
+  if (col.type === 'checkbox' && !bulk) {
+    input = (
+      <label className={cn('flex h-10 items-center gap-2 text-sm text-slate-700', readOnly ? 'cursor-not-allowed' : 'cursor-pointer')}>
+        <input
+          id={id}
+          type="checkbox"
+          className={cn('size-4 accent-brand-600', changed && 'outline-2 outline-offset-2 outline-amber-400')}
+          checked={isChecked(value)}
+          disabled={readOnly}
+          aria-describedby={describedBy}
+          onChange={(e) => onChange(e.target.checked ? 'Yes' : 'No')}
+        />
+        {isChecked(value) ? 'Yes' : 'No'}
+      </label>
+    );
+  } else if (col.type === 'select' || col.type === 'checkbox') {
+    // A checkbox in bulk edit is a Yes / No choice, so "Keep existing" stays possible.
+    const opts = col.type === 'checkbox' ? ['Yes', 'No'] : [...(col.options ?? [])];
     if (value && !opts.includes(value)) opts.push(value); // keep non-standard imported values selectable
     input = (
       <Select

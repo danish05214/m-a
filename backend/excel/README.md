@@ -17,6 +17,21 @@ Open app pages refresh by themselves within about 10 seconds.
 - Every row needs a unique, non-blank value in its record ID column. A file that breaks this is **not applied**:
   the workstream keeps its current data and the backend log says what is wrong.
 
+## Columns added for the SOT requirements (items 4–6)
+These columns were added to the sample files and must be added to the SharePoint lists with the **same names**, because the
+app finds a column by its header. Where a list already had a column for a requirement, that column is used rather than a new one.
+
+| List | New columns | Existing columns used |
+|---|---|---|
+| Contract | Vendor Name, Current CareSource Vendor, CareSource Cost Center Code, CareSource General Ledger Code, CareSource Business Owner (the Contract list now holds only the 56 fields of the Contract field list) | Auto Renewal, Expiration Term Type, Notice Period (structured renewal terms); File Name |
+| Vendor | TO BE Vendor Type, Outcomes (the Vendor list now holds only the 16 fields of the Vendor field list) | CareSource / Acquired Company Business Owner |
+| Application | CareSource SAP ID (links the app to its vendor and contracts), plus the IT field list columns not in the export (the Application list now holds only the IT field list, rows 3–158) | Decom End Date (decommission target date), Acquired Company Vendor ID (link to the vendor) |
+
+Paid in Full is a checkbox in the app, stored as Yes / No. Dates as YYYY-MM-DD.
+
+The values in the sample files are made up from other columns in the same lists.If a list export doesn't have one of these columns yet, the app adds it empty (`addedHeaders` in `src/workstreams/config.ts`),
+so it can still be filled in the app.
+
 ## What a sync changes
 Each save is compared with the previously synced version of the file, and only what changed in Excel is applied:
 - A cell changed in Excel overwrites the app's value (Excel wins).

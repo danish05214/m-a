@@ -5,7 +5,8 @@ export type ModuleKey = 'vendor' | 'contract' | 'it' | 'fpa';
 /** A table record. Values are strings to keep CSV import/export simple. */
 export type Row = Record<string, string>;
 
-export type FieldType = 'text' | 'textarea' | 'select' | 'date' | 'number';
+/** 'checkbox' is stored as "Yes" / "No" (blank = not ticked), the same values as the Excel / SharePoint column. */
+export type FieldType = 'text' | 'textarea' | 'select' | 'date' | 'number' | 'checkbox';
 
 export interface ColumnDef {
   key: string;
@@ -23,6 +24,13 @@ export interface ColumnDef {
   width?: number;
   /** Optional column: hidden until switched on in Settings → Columns. */
   defaultHidden?: boolean;
+  /** The value is a web address (e.g. the contract document in SharePoint): shown as a link that opens in a new tab. */
+  url?: boolean;
+  /**
+   * The value identifies records in another workstream: shown as a link to the records there whose
+   * `key` column has the same value (e.g. an application's CareSource SAP ID → that vendor's contracts).
+   */
+  linksTo?: { module: ModuleKey; key: string; label: string };
 }
 
 export interface Stat {
